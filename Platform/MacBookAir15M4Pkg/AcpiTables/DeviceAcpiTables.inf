@@ -17,6 +17,7 @@
   MTP.asl
   KBL.asl
   SMCG.asl
+  BAT.asl
 
 [Packages]
   ArmPkg/ArmPkg.dec

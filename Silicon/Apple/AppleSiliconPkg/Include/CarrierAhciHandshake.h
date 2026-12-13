@@ -114,6 +114,8 @@ CarrierAhciBoardFind (
     { "J804", 0xF40000000ULL, 0x4000ULL, 990, 0x804A },
     // MacBook Air 15" M5 (T8142); aura's T8142 carrier AHCI SPI.
     { "J815", 0xF40000000ULL, 0x4000ULL, 972, 0x815A },
+    // MacBook Air 15" M4 (T8132); aura's T8132 carrier AHCI SPI.
+    { "J715", 0xF40000000ULL, 0x4000ULL, 990, 0x715A },
   };
   UINTN                            Index;
 

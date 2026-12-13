@@ -141,6 +141,10 @@ FvNameGuid         = 02e6c12f-69f7-4626-b5de-e3cfd6c0dc56
   DEFINE PLATFORM_ENABLE_GENERIC_ACPI = TRUE
 
   !include AppleSiliconPkg/AppleSiliconFvMain.fdf.inc
+  INF MdeModulePkg/Bus/Pci/SataControllerDxe/SataControllerDxe.inf
+  INF MdeModulePkg/Bus/Ata/AtaAtapiPassThru/AtaAtapiPassThru.inf
+  INF MdeModulePkg/Bus/Ata/AtaBusDxe/AtaBusDxe.inf
+  INF AppleSiliconPkg/Drivers/CarrierAhciDxe/CarrierAhciDxe.inf
 !if $(J715_DXE_SMOKE) == TRUE
   INF MacBookAir15M4Pkg/Drivers/J715DxeSmokeDxe/J715DxeSmokeDxe.inf
 !endif

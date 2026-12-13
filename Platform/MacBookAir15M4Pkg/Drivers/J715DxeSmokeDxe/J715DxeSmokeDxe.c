@@ -189,10 +189,14 @@ J715WbmIsBootFile (
   IN EFI_DEVICE_PATH_PROTOCOL  *Path
   )
 {
-  CONST CHAR16  *Want = L"\\EFI\\BOOT\\BOOTAA64.EFI";
+  STATIC CONST CHAR16 *CONST  Wants[] = {
+    L"\\EFI\\BOOT\\BOOTAA64.EFI",
+    L"\\EFI\\MICROSOFT\\BOOT\\BOOTMGFW.EFI",
+  };
   CHAR16        *Name;
   UINTN         Chars;
   UINTN         Index;
+  UINTN         W;
 
   for ( ; Path != NULL && !IsDevicePathEnd (Path); Path = NextDevicePathNode (Path)) {
     if ((DevicePathType (Path) != MEDIA_DEVICE_PATH) || (DevicePathSubType (Path) != MEDIA_FILEPATH_DP)) {
@@ -201,14 +205,17 @@ J715WbmIsBootFile (
 
     Name  = ((FILEPATH_DEVICE_PATH *)Path)->PathName;
     Chars = (DevicePathNodeLength (Path) - sizeof (EFI_DEVICE_PATH_PROTOCOL)) / sizeof (CHAR16);
-    for (Index = 0; Index < Chars && Want[Index] != 0; Index++) {
-      if (CharToUpper (Name[Index]) != Want[Index]) {
-        break;
+    for (W = 0; W < ARRAY_SIZE (Wants); W++) {
+      CONST CHAR16  *Want = Wants[W];
+      for (Index = 0; Index < Chars && Want[Index] != 0; Index++) {
+        if (CharToUpper (Name[Index]) != Want[Index]) {
+          break;
+        }
       }
-    }
 
-    if ((Want[Index] == 0) && ((Index == Chars) || (Name[Index] == 0))) {
-      return TRUE;
+      if ((Want[Index] == 0) && ((Index == Chars) || (Name[Index] == 0))) {
+        return TRUE;
+      }
     }
   }
 

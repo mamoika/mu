@@ -17,7 +17,7 @@
 ################################################################################
 
 [Defines]
-  DEFINE T8132_SYSTEM_MEMORY_SIZE = 0x200000000
+  DEFINE T8132_SYSTEM_MEMORY_SIZE = 0x280000000
 !ifndef J715_PREPI_SMOKE
   DEFINE J715_PREPI_SMOKE = FALSE
 !endif
@@ -66,7 +66,7 @@
   DEFINE APPLE_SERIAL_PORT_NULL = TRUE
 !endif
   PLATFORM_NAME                  = MacBookAir15M4
-  DEFINE NTASI_ENABLE_WIRELESS_DART_HANDOFF = 0
+  DEFINE NTASI_ENABLE_WIRELESS_DART_HANDOFF = 1
   DEFINE NTASI_ENABLE_XHC2 = 1
   # The PIPE switch is a firmware capability, selected per build.
   # With xhc2 on the switch finishes port 2; with it off, phase 1 finishes only
@@ -294,6 +294,12 @@
 !include T8132FamilyPkg/T8132FamilyPkg.dsc.inc
 !include AppleSiliconPkg/AppleSiliconPkg.dsc.inc
 !include AppleSiliconPkg/FrontpageDsc.inc
+
+[Components.common]
+  AppleSiliconPkg/Drivers/CarrierAhciDxe/CarrierAhciDxe.inf
+  MdeModulePkg/Bus/Pci/SataControllerDxe/SataControllerDxe.inf
+  MdeModulePkg/Bus/Ata/AtaAtapiPassThru/AtaAtapiPassThru.inf
+  MdeModulePkg/Bus/Ata/AtaBusDxe/AtaBusDxe.inf
 
 !if $(J715_WBM_SMOKE) == TRUE
 [LibraryClasses.AARCH64]

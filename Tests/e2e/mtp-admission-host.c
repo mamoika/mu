@@ -74,6 +74,11 @@ int main(int argc, char **argv) {
     if(test==6) memcpy(&header->OemTableId,"OTHERMTP",8);
     if(test==7) header->Signature=SIGNATURE_32('D','S','D','T');
     if(test==8) PropertyLength=0;
+    if(test>=9) {
+        memcpy(&header->OemTableId,"J715MTP",8);
+        Present=test!=9;
+        Property[0]=test==10?0:1;
+    }
     VOID *CurrentTable=bytes;
     int Published=0;
     for (int Instance=0;Instance<1;Instance++) {

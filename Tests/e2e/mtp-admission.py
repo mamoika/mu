@@ -38,9 +38,9 @@ def main():
         run(['iasl','-p',out/'MTP',out/'sources'/ASL],'iasl.log')
         run(['clang','-std=c17','-Wall','-Wextra','-Werror','-Wno-unused-function','-fsanitize=address,undefined',
              '-I',out,out/'sources/Tests/e2e/mtp-admission-host.c','-o',out/'mtp-host'],'compile.log')
-        for case in [2] if args.expect_unfixed else range(9):
+        for case in [2] if args.expect_unfixed else range(12):
             result=json.loads(run([out/'mtp-host',out/'MTP.aml',case],f'case-{case}.log'))
-            expected=1 if args.expect_unfixed or case in [0,1,6,7] else 0
+            expected=1 if args.expect_unfixed or case in [0,1,6,7,10] else 0
             assert result['published']==expected and result['freed']==(not expected)
             report['cases'].append(result)
         report.update(result='unfixed-reproduced' if args.expect_unfixed else 'passed',aml_sha256=sha(out/'MTP.aml'),

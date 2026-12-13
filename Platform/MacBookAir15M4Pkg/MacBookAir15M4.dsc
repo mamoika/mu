@@ -239,6 +239,7 @@
   gAppleSiliconPkgTokenSpaceGuid.PcdSmbiosSystemModel|"MacBook Air (15-inch, M4, 2025)"
   gAppleSiliconPkgTokenSpaceGuid.PcdSmbiosSystemModelNumber|"J715"
   gAppleSiliconPkgTokenSpaceGuid.PcdSmbiosSystemSku|"MacBook Air (15-inch, M4, 2025) (J715)"
+  gAppleSiliconPkgTokenSpaceGuid.PcdAppleMtpAcpiPolicy|TRUE
   #
   # Finish exactly the deferred USB3 PIPE selected by the sealed build:
   # 0x2 = left boot-volume port for phase-1 no-XHC2 isolation;
@@ -271,7 +272,7 @@
 
 [Components.common]
 
-  GenericBoardPkg/AcpiTables/DeviceAcpiTables.inf
+  MacBookAir15M4Pkg/AcpiTables/DeviceAcpiTables.inf
 !if $(J715_DXE_SMOKE) == TRUE
   MacBookAir15M4Pkg/Drivers/J715DxeSmokeDxe/J715DxeSmokeDxe.inf
 !endif

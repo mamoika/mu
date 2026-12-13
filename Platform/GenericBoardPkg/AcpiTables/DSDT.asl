@@ -105,6 +105,36 @@ DefinitionBlock ("DSDT.aml", "DSDT", 0x02, "Apple", "GENBOARD", 0x00000001) {
         }
 #endif
 
+        // Carrier-emulated AHCI 1.3.1 HBA (HV_AHCI_ABAR = 0xF40000000, SPI 990).
+        // _CLS 01/06/01 binds Windows inbox storahci.sys with zero custom drivers.
+        Device (AHC0) {
+            Name (_HID, "NTAS2010")
+            Name (_UID, Zero)
+            Name (_CLS, Package (0x03) { 0x01, 0x06, 0x01 })
+            Name (_CCA, One)
+            Name (_STA, 0x0F)
+            Name (_CRS, ResourceTemplate () {
+                QWordMemory (ResourceConsumer, PosDecode, MinFixed, MaxFixed,
+                    NonCacheable, ReadWrite, 0,
+                    0xF40000000, 0xF40003FFF, 0, 0x4000)
+                Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) {990}
+            })
+        }
+
+        // usb-drd1 (left-rear USB-C) xHCI controller for Windows inbox USBXHCI.SYS.
+        Device (XHC1) {
+            Name (_HID, "PNP0D10")
+            Name (_UID, One)
+            Name (_CCA, One)
+            Name (_STA, 0x0F)
+            Name (_CRS, ResourceTemplate () {
+                QWordMemory (ResourceConsumer, PosDecode, MinFixed, MaxFixed,
+                    NonCacheable, ReadWrite, 0,
+                    0x40A280000, 0x40A287FFF, 0, 0x8000)
+                Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) {995}
+            })
+        }
+
         //
         // The processor containers are not here. They are the die's topology,
         // not the board's, so the SoC family package emits them as its own SSDT

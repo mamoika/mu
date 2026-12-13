@@ -661,6 +661,10 @@ AppleMtpTableAdmitted (
 
   Property = dt_get_prop ("/chosen", "aura,windows-mtp-disabled", &Length);
   if (Property == NULL) {
+    if (CompareMem (&Table->OemTableId, "J715MTP\0", 8) == 0) {
+      DEBUG ((DEBUG_INIT | DEBUG_INFO, "Aura MTP: J715 handoff marker missing; MTP0 withheld\n"));
+      return FALSE;
+    }
     // Legacy m1n1 provides the established handoff without an Aura marker.
     return TRUE;
   }

@@ -324,6 +324,106 @@ volatile UINT32 gMuFrameBufferStride;
 volatile UINT32 gMuFrameBufferWidth;
 volatile UINT32 gMuFrameBufferHeight;
 
+#if defined(J715_PREPI_SMOKE) || defined(J715_DXE_SMOKE)
+#define J715_DRAM_BASE      0x10000000000ULL
+#define J715_ADT_COPY_MAX   0x200000
+
+STATIC
+BOOLEAN
+J715RangeFits (
+  IN UINT64  Base,
+  IN UINT64  Size,
+  IN UINT64  RamBase,
+  IN UINT64  RamTop
+  )
+{
+  return (Base >= RamBase) && (Base < RamTop) && (Size != 0) && (Size <= RamTop - Base);
+}
+
+STATIC
+BOOLEAN
+J715RangesDisjoint (
+  IN UINT64  Left,
+  IN UINT64  LeftSize,
+  IN UINT64  Right,
+  IN UINT64  RightSize
+  )
+{
+  // Callers check that both ranges fit before comparing exclusive ends.
+  return (Left + LeftSize <= Right) || (Right + RightSize <= Left);
+}
+
+STATIC
+BOOLEAN
+J715CheckHandoff (
+  IN CONST struct boot_args  *BootArgs,
+  IN VOID                    *BootArgsDest,
+  IN VOID                    *AdtDest,
+  OUT VOID                   **AdtSource
+  )
+{
+  UINT64  RamBase;
+  UINT64  RamTop;
+  UINT64  AdtOffset;
+  UINT64  FdBase;
+  UINT64  FdSize;
+  UINT64  AdtSize;
+  UINT64  ArgsIn;
+  UINT64  ArgsOut;
+  UINT64  AdtIn;
+  UINT64  AdtOut;
+
+  // The launcher provides a mapped boot_args page in x0. Validate all
+  // other source and destination ranges before copying either data block.
+  RamBase = BootArgs->phys_base;
+  if ((RamBase < J715_DRAM_BASE) ||
+      (BootArgs->mem_size > MAX_UINT64 - RamBase) ||
+      ((UINTN)BootArgs->devtree < BootArgs->virt_base))
+  {
+    return FALSE;
+  }
+
+  RamTop    = RamBase + BootArgs->mem_size;
+  AdtOffset = (UINTN)BootArgs->devtree - BootArgs->virt_base;
+  AdtSize   = BootArgs->devtree_size;
+  if ((AdtOffset >= BootArgs->mem_size) || (AdtSize > J715_ADT_COPY_MAX)) {
+    return FALSE;
+  }
+
+  ArgsIn  = (UINTN)BootArgs;
+  ArgsOut = (UINTN)BootArgsDest;
+  AdtIn   = RamBase + AdtOffset;
+  AdtOut  = (UINTN)AdtDest;
+  FdBase  = PcdGet64 (PcdFdBaseAddress);
+  FdSize  = FixedPcdGet32 (PcdFdSize);
+  if (!J715RangeFits (FdBase, FdSize, RamBase, RamTop) ||
+      !J715RangeFits (ArgsIn, sizeof (*BootArgs), RamBase, RamTop) ||
+      !J715RangeFits (ArgsOut, sizeof (*BootArgs), RamBase, RamTop) ||
+      !J715RangeFits (AdtIn, AdtSize, RamBase, RamTop) ||
+      !J715RangeFits (AdtOut, AdtSize, RamBase, RamTop))
+  {
+    return FALSE;
+  }
+
+  if (!J715RangesDisjoint (FdBase, FdSize, ArgsIn, sizeof (*BootArgs)) ||
+      !J715RangesDisjoint (FdBase, FdSize, ArgsOut, sizeof (*BootArgs)) ||
+      !J715RangesDisjoint (FdBase, FdSize, AdtIn, AdtSize) ||
+      !J715RangesDisjoint (FdBase, FdSize, AdtOut, AdtSize) ||
+      !J715RangesDisjoint (ArgsIn, sizeof (*BootArgs), ArgsOut, sizeof (*BootArgs)) ||
+      !J715RangesDisjoint (ArgsIn, sizeof (*BootArgs), AdtIn, AdtSize) ||
+      !J715RangesDisjoint (ArgsIn, sizeof (*BootArgs), AdtOut, AdtSize) ||
+      !J715RangesDisjoint (ArgsOut, sizeof (*BootArgs), AdtIn, AdtSize) ||
+      !J715RangesDisjoint (ArgsOut, sizeof (*BootArgs), AdtOut, AdtSize) ||
+      !J715RangesDisjoint (AdtIn, AdtSize, AdtOut, AdtSize))
+  {
+    return FALSE;
+  }
+
+  *AdtSource = (VOID *)(UINTN)AdtIn;
+  return dt_check (*AdtSource, AdtSize, NULL) == 0;
+}
+#endif
+
 BOOLEAN
 EarlySetup (
   IN VOID     *BootArgsAddr,
@@ -337,9 +437,15 @@ EarlySetup (
   struct boot_args *BootArgs = (struct boot_args *)BootArgsAddr;
   VOID             *AdtSource;
 
+#if defined(J715_PREPI_SMOKE) || defined(J715_DXE_SMOKE)
+  if (!J715CheckHandoff (BootArgs, PcdBootArgsDest, PcdAdtDest, &AdtSource)) {
+    return FALSE;
+  }
+#else
   AdtSource = (VOID *)((UINTN)BootArgs->devtree -
                        (UINTN)BootArgs->virt_base +
                        (UINTN)BootArgs->phys_base);
+#endif
 
   DEBUG ((
     DEBUG_ERROR,
@@ -384,6 +490,7 @@ EarlySetup (
   CopyMem(PcdAdtDest, AdtSource, BootArgs->devtree_size);
   DEBUG ((DEBUG_ERROR, "PREPI EARLY: ADT copied\n"));
 
+#if !defined(J715_PREPI_SMOKE) && !defined(J715_DXE_SMOKE)
   if(dt_check(PcdAdtDest, BootArgs->devtree_size, NULL) != 0) {
     DEBUG((EFI_D_INFO | EFI_D_LOAD | EFI_D_ERROR, "no ADT supplied, exiting\n"));
 #if defined(J804_M1)
@@ -391,6 +498,7 @@ EarlySetup (
 #endif
     return FALSE;
   }
+#endif
   DEBUG ((DEBUG_ERROR, "PREPI EARLY: ADT validated\n"));
 
   *SystemMemoryBase = BootArgs->phys_base;

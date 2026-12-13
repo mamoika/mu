@@ -350,6 +350,16 @@ EFI_STATUS EFIAPI MemoryPeim(IN EFI_PHYSICAL_ADDRESS UefiMemoryBase, IN UINT64 U
     DEBUG ((DEBUG_INFO, "MemoryInitPeiLib: no appended ramdisk header at FdTop 0x%lx\n", FdTop));
   }
 
+#if defined(J715_DXE_SMOKE)
+  //
+  // EarlySetup copied boot_args and the live ADT to these fixed addresses
+  // inside system RAM, and every later phase reads the ADT from there. Keep
+  // DXE allocations off them: one boot_args page plus the 2 MiB ADT cap that
+  // EarlySetup enforces.
+  //
+  ReserveMemoryRegion (FixedPcdGet64 (PcdBootArgsPointer), SIZE_16KB + SIZE_2MB);
+#endif
+
   //reserve secondary stacks carveouts passed into cpm-impl-reg
   for(int i = 0; i < PcdGet32(PcdCoreCount); i++){
     CHAR8 CpuNodeName[14];

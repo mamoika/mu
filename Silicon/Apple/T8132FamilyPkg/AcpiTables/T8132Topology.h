@@ -51,10 +51,10 @@
 #define T8132_CLUSTER1_EFFICIENCY    1
 //
 // The core the firmware boots on must be the MADT's first GICC entry
-// (ACPI 6.3 section 5.2.12.14). UID 0 is correct for every SoC we have
-// measured except T8142, where m1n1 comes up on a P-core. UNVERIFIED here.
+// (ACPI 6.3 section 5.2.12.14). Measured on physical J715 (M4): Aura enters
+// firmware on CPU 6 (cluster 1 P-core 0, MPIDR 0x00010100).
 //
-#define T8132_BOOT_CPU_UID 0
+#define T8132_BOOT_CPU_UID 6
 
 //
 // Architected timer GSIVs, kept in step with T8132FamilyPkg.dsc.inc. Arbitrary:

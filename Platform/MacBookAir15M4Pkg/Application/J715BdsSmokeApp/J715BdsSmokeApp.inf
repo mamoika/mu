@@ -1,0 +1,53 @@
+## @file
+#  J715 BDS + EFI application smoke under the Aura hypervisor. Booted by the
+#  BDS boot manager from the firmware volume (DeviceBootManagerLib priority
+#  boot option, J715_BDS_SMOKE builds only).
+#
+#  Copyright (c) 2026 Aurora Silicon
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = J715BdsSmokeApp
+  #
+  # DeviceBootManagerLib builds the priority boot option from this GUID
+  # (J715_BDS_SMOKE_APP_FILE_GUID). Keep the two in step.
+  #
+  FILE_GUID                      = 22a747cd-9d5b-4a6e-91c9-5a77214604c3
+  MODULE_TYPE                    = UEFI_APPLICATION
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = J715BdsSmokeAppEntry
+
+[Sources.common]
+  J715BdsSmokeApp.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  AppleSiliconPkg/AppleSiliconPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CacheMaintenanceLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+  PrintLib
+  TimerLib
+  UefiApplicationEntryPoint
+  UefiBootServicesTableLib
+  UefiLib
+  UefiRuntimeServicesTableLib
+
+[Protocols]
+  gEfiBlockIoProtocolGuid            ## CONSUMES
+  gEfiLoadedImageProtocolGuid        ## CONSUMES
+  gEfiSimpleFileSystemProtocolGuid   ## CONSUMES
+
+[Guids]
+  gEfiAcpi20TableGuid                ## CONSUMES
+
+[FixedPcd]
+  gAppleSiliconPkgTokenSpaceGuid.PcdBootArgsPointer

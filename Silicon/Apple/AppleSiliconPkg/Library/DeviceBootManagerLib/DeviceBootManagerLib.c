@@ -3091,22 +3091,22 @@ AuroraCheckBiosBootRequest (
   return FALSE;
 }
 
+/**
+  Build a boot option for an application stored as a file in any firmware
+  volume: FV device path + FvFile(FileGuid).
+**/
 STATIC
 EFI_STATUS
-AuroraBuildShellBootOption (
+AuroraBuildFvAppBootOption (
+  IN  CONST EFI_GUID                *FileGuid,
+  IN  CHAR16                        *Description,
   OUT EFI_BOOT_MANAGER_LOAD_OPTION  *BootOption
   )
 {
-  CONST EFI_GUID                     *ShellGuid;
   EFI_HANDLE                         *FvHandles = NULL;
   UINTN                              FvCount    = 0;
   UINTN                              I;
   EFI_STATUS                         Status     = EFI_NOT_FOUND;
-
-  ShellGuid = (CONST EFI_GUID *)PcdGetPtr (PcdShellFile);
-  if (ShellGuid == NULL) {
-    ShellGuid = &gUefiShellFileGuid;
-  }
 
   Status = gBS->LocateHandleBuffer (ByProtocol, &gEfiFirmwareVolume2ProtocolGuid, NULL, &FvCount, &FvHandles);
   if (EFI_ERROR (Status)) {
@@ -3126,12 +3126,12 @@ AuroraBuildShellBootOption (
     if (EFI_ERROR (gBS->HandleProtocol (FvHandles[I], &gEfiFirmwareVolume2ProtocolGuid, (VOID **)&Fv)) || Fv == NULL) {
       continue;
     }
-    Status = Fv->ReadFile (Fv, ShellGuid, &Buf, &Sz, &Type, &Attr, &Auth);
+    Status = Fv->ReadFile (Fv, FileGuid, &Buf, &Sz, &Type, &Attr, &Auth);
     if (Buf != NULL) {
       FreePool (Buf);
     }
     if (!EFI_ERROR (Status)) {
-      EfiInitializeFwVolDevicepathNode (&FileNode, ShellGuid);
+      EfiInitializeFwVolDevicepathNode (&FileNode, FileGuid);
       DevPath = AppendDevicePathNode (DevicePathFromHandle (FvHandles[I]), (EFI_DEVICE_PATH_PROTOCOL *)&FileNode);
       if (DevPath != NULL) {
         Status = EfiBootManagerInitializeLoadOption (
@@ -3139,7 +3139,7 @@ AuroraBuildShellBootOption (
                    LoadOptionNumberUnassigned,
                    LoadOptionTypeBoot,
                    LOAD_OPTION_ACTIVE,
-                   L"UEFI Internal Shell",
+                   Description,
                    DevPath,
                    NULL,
                    0
@@ -3154,6 +3154,31 @@ AuroraBuildShellBootOption (
   FreePool (FvHandles);
   return EFI_NOT_FOUND;
 }
+
+STATIC
+EFI_STATUS
+AuroraBuildShellBootOption (
+  OUT EFI_BOOT_MANAGER_LOAD_OPTION  *BootOption
+  )
+{
+  CONST EFI_GUID  *ShellGuid;
+
+  ShellGuid = (CONST EFI_GUID *)PcdGetPtr (PcdShellFile);
+  if (ShellGuid == NULL) {
+    ShellGuid = &gUefiShellFileGuid;
+  }
+
+  return AuroraBuildFvAppBootOption (ShellGuid, L"UEFI Internal Shell", BootOption);
+}
+
+#if defined (J715_BDS_SMOKE) && !defined (J715_RAMDISK_SMOKE)
+//
+// MacBookAir15M4Pkg/Application/J715BdsSmokeApp/J715BdsSmokeApp.inf FILE_GUID.
+//
+STATIC CONST EFI_GUID  mJ715BdsSmokeAppFileGuid = {
+  0x22a747cd, 0x9d5b, 0x4a6e, { 0x91, 0xc9, 0x5a, 0x77, 0x21, 0x46, 0x04, 0xc3 }
+};
+#endif
 
 /**
  * Check for HardKeys during boot.  If the hard keys are pressed, builds
@@ -3590,6 +3615,21 @@ DeviceBootManagerPriorityBoot (
 
   mAuroraCsmRequested   = FALSE;
   mAuroraShellRequested = FALSE;
+
+ #if defined (J715_BDS_SMOKE) && !defined (J715_RAMDISK_SMOKE)
+  //
+  // J715 BDS smoke (Aura): boot the test application through the normal
+  // BootNext path -- EfiBootManagerBoot, LoadImage, StartImage -- instead of
+  // looking for an OS on storage this firmware cannot see.
+  //
+  DEBUG ((DEBUG_ERROR, "[Bds] J715 BDS smoke: building the test application priority boot option\n"));
+  Status = AuroraBuildFvAppBootOption (&mJ715BdsSmokeAppFileGuid, L"J715 BDS Smoke Application", BootOption);
+  if (!EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  DEBUG ((DEBUG_ERROR, "[Bds] J715 BDS smoke: test application not found: %r\n", Status));
+ #endif
   FrontPageBoot = MsBootPolicyLibIsSettingsBoot () || AuroraCheckBiosBootRequest ();
   UFPBoot = FALSE;
   AltDeviceBoot = MsBootPolicyLibIsAltBoot ();

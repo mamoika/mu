@@ -31,6 +31,11 @@
   gAppleSiliconPkgTokenSpaceGuid.PcdFrameBufferSize|0x0
 
 [PcdsFixedAtBuild.common]
+  # AcpiPlatformDxe locates the SoC tables by this file GUID; it must equal
+  # T8132FamilyPkg/AcpiTables/CPUAcpiTables.inf's FILE_GUID, not the package
+  # default (d1430d86-..., the T602X-style GUID), or DXE ASSERTs with
+  # "Failed to locate SoC specific tables".
+  gAppleSiliconPkgTokenSpaceGuid.PcdSocAcpiTableStorageFile|{ 0x72, 0x7a, 0xfe, 0xa8, 0x63, 0x1b, 0x0e, 0x57, 0x90, 0xdb, 0x27, 0x3f, 0x28, 0xd0, 0x8f, 0xf5 }
   #
   # Timer GSIVs. Arbitrary: on Apple silicon the architected timers are per-CPU
   # FIQs rather than GIC PPIs, so these numbers only have to agree between the
@@ -51,8 +56,30 @@
   # UNVERIFIED: these must match where m1n1 actually deposits the boot args and
   # the ADT on this family. Inside DRAM is necessary, not sufficient.
   #
-  gAppleSiliconPkgTokenSpaceGuid.PcdBootArgsPointer|0xA20000000
-  gAppleSiliconPkgTokenSpaceGuid.PcdAdtPointer|0xA20004000
+!ifdef J715_PREPI_SMOKE
+!if $(J715_PREPI_SMOKE) == TRUE
+  # Reserve these locations within the guest RAM window before entering Mu.
+  # EarlySetup checks the live bounds before using either address.
+  DEFINE T8132_BOOT_ARGS_POINTER = 0x10220000000
+  DEFINE T8132_ADT_POINTER = 0x10220004000
+!endif
+!endif
+!ifdef J715_DXE_SMOKE
+!if $(J715_DXE_SMOKE) == TRUE
+  # The DXE smoke gives Mu one 1 GiB guest RAM window at 0x10140000000,
+  # chosen clear of every live J715 carveout. The copies sit 64 MiB in, above
+  # the FD and Aura's source handoff and below the top-of-RAM UEFI region;
+  # MemoryInitPeiLib reserves them so DXE allocations cannot overwrite the ADT.
+  DEFINE T8132_BOOT_ARGS_POINTER = 0x10144000000
+  DEFINE T8132_ADT_POINTER = 0x10144004000
+!endif
+!endif
+!ifndef T8132_BOOT_ARGS_POINTER
+  DEFINE T8132_BOOT_ARGS_POINTER = 0xA20000000
+  DEFINE T8132_ADT_POINTER = 0xA20004000
+!endif
+  gAppleSiliconPkgTokenSpaceGuid.PcdBootArgsPointer|$(T8132_BOOT_ARGS_POINTER)
+  gAppleSiliconPkgTokenSpaceGuid.PcdAdtPointer|$(T8132_ADT_POINTER)
   gAppleSiliconPkgTokenSpaceGuid.PcdSmbiosCpuIdentifier|"T8132"
   gAppleSiliconPkgTokenSpaceGuid.PcdSmbiosCpuModel|"Apple M4"
 

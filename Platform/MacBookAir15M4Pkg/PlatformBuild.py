@@ -49,6 +49,61 @@ class PlatformBuilder(ApplePlatformBuilder, UefiBuilder, BuildSettingsManager):
     def SetPlatformEnv(self):
         super().SetPlatformEnv()
 
+        prepi_smoke = os.environ.get("AURORA_J715_PREPI_SMOKE", "FALSE")
+        if prepi_smoke not in ("TRUE", "FALSE"):
+            raise ValueError("AURORA_J715_PREPI_SMOKE must be TRUE or FALSE")
+        self.env.SetValue("BLD_*_J715_PREPI_SMOKE", prepi_smoke, "J715 PrePi smoke profile")
+
+        dxe_smoke = os.environ.get("AURORA_J715_DXE_SMOKE", "FALSE")
+        if dxe_smoke not in ("TRUE", "FALSE"):
+            raise ValueError("AURORA_J715_DXE_SMOKE must be TRUE or FALSE")
+        # The BDS smoke is the DXE smoke plus a BDS-booted EFI application, so
+        # it implies the DXE profile (same reduced driver set and record).
+        bds_smoke = os.environ.get("AURORA_J715_BDS_SMOKE", "FALSE")
+        if bds_smoke not in ("TRUE", "FALSE"):
+            raise ValueError("AURORA_J715_BDS_SMOKE must be TRUE or FALSE")
+        # The RAM disk smoke is the BDS smoke booting \EFI\BOOT\BOOTAA64.EFI from
+        # an FV-embedded GPT + FAT32 image (Tools/j715-ramdisk-smoke.py) instead
+        # of the FV app. AURORA_J715_RAMDISK_IMAGE is that image; without it the
+        # build only produces J715RamDiskBootApp.efi (first pass).
+        ramdisk_smoke = os.environ.get("AURORA_J715_RAMDISK_SMOKE", "FALSE")
+        if ramdisk_smoke not in ("TRUE", "FALSE"):
+            raise ValueError("AURORA_J715_RAMDISK_SMOKE must be TRUE or FALSE")
+        ramdisk_image = os.environ.get("AURORA_J715_RAMDISK_IMAGE", "")
+        if ramdisk_image:
+            if ramdisk_smoke != "TRUE":
+                raise ValueError("AURORA_J715_RAMDISK_IMAGE needs AURORA_J715_RAMDISK_SMOKE=TRUE")
+            ramdisk_image = os.path.abspath(ramdisk_image)
+            if not os.path.isfile(ramdisk_image):
+                raise ValueError(f"AURORA_J715_RAMDISK_IMAGE {ramdisk_image} is not a file")
+        # The EBS smoke is the RAM disk smoke with J715EbsSmokeApp as BOOTAA64.EFI.
+        ebs_smoke = os.environ.get("AURORA_J715_EBS_SMOKE", "FALSE")
+        if ebs_smoke not in ("TRUE", "FALSE"):
+            raise ValueError("AURORA_J715_EBS_SMOKE must be TRUE or FALSE")
+        # The WBM smoke is the RAM disk smoke with Windows Boot Manager as BOOTAA64.EFI.
+        wbm_smoke = os.environ.get("AURORA_J715_WBM_SMOKE", "FALSE")
+        if wbm_smoke not in ("TRUE", "FALSE"):
+            raise ValueError("AURORA_J715_WBM_SMOKE must be TRUE or FALSE")
+        if wbm_smoke == "TRUE" and ebs_smoke == "TRUE":
+            raise ValueError("AURORA_J715_WBM_SMOKE and AURORA_J715_EBS_SMOKE exclude each other")
+        if ebs_smoke == "TRUE" or wbm_smoke == "TRUE":
+            ramdisk_smoke = "TRUE"
+        self.env.SetValue("BLD_*_J715_WBM_SMOKE", wbm_smoke, "J715 Windows Boot Manager smoke profile")
+        self.env.SetValue("BLD_*_J715_EBS_SMOKE", ebs_smoke, "J715 ExitBootServices + runtime smoke profile")
+        if ramdisk_smoke == "TRUE":
+            bds_smoke = "TRUE"
+        self.env.SetValue("BLD_*_J715_RAMDISK_SMOKE", ramdisk_smoke, "J715 RAM disk + BOOTAA64.EFI smoke profile")
+        self.env.SetValue("BLD_*_J715_RAMDISK_HAS_IMAGE", "TRUE" if ramdisk_image else "FALSE",
+                          "J715 RAM disk smoke image present")
+        if ramdisk_image:
+            self.env.SetValue("BLD_*_J715_RAMDISK_IMAGE", ramdisk_image, "J715 RAM disk smoke image")
+        if bds_smoke == "TRUE":
+            dxe_smoke = "TRUE"
+        self.env.SetValue("BLD_*_J715_BDS_SMOKE", bds_smoke, "J715 BDS + EFI application smoke profile")
+        if prepi_smoke == "TRUE" and dxe_smoke == "TRUE":
+            raise ValueError("AURORA_J715_PREPI_SMOKE and AURORA_J715_DXE_SMOKE are mutually exclusive")
+        self.env.SetValue("BLD_*_J715_DXE_SMOKE", dxe_smoke, "J715 DXE + UEFI console smoke profile")
+
         # Experimental Windows 26200 scheduler containment. Keep the normal
         # heterogeneous MADT efficiency classes unless the build explicitly
         # asks otherwise.

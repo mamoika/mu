@@ -1,0 +1,46 @@
+## @file
+#  J715 ExitBootServices + Runtime Services smoke. NOT in the firmware volume:
+#  Tools/j715-ramdisk-smoke.py writes it to the RAM disk image as
+#  \EFI\BOOT\BOOTAA64.EFI (J715_EBS_SMOKE builds).
+#
+#  Copyright (c) 2026 Aurora Silicon
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = J715EbsSmokeApp
+  FILE_GUID                      = 0c3f6b8e-71d2-4a95-b6e0-58a1d2c4f907
+  MODULE_TYPE                    = UEFI_APPLICATION
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = J715EbsSmokeAppEntry
+
+[Sources.common]
+  J715EbsSmokeApp.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  AppleSiliconPkg/AppleSiliconPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CacheMaintenanceLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+  TimerLib
+  UefiApplicationEntryPoint
+  UefiBootServicesTableLib
+  UefiLib
+  UefiRuntimeServicesTableLib
+
+[Protocols]
+  gEfiGraphicsOutputProtocolGuid     ## CONSUMES
+
+[Guids]
+  gEfiGlobalVariableGuid             ## CONSUMES
+
+[FixedPcd]
+  gAppleSiliconPkgTokenSpaceGuid.PcdBootArgsPointer

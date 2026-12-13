@@ -24,6 +24,13 @@
 #
 
 [PcdsFixedAtBuild.common]
+  # AcpiPlatformDxe finds the board tables by this file GUID. The package
+  # default is the 3ff4732c-... GUID every measured board package uses, but
+  # GenericBoardPkg/AcpiTables/DeviceAcpiTables.inf is 6d2f5c8a-..., so without
+  # this the driver ASSERTs with "Failed to locate device specific tables"
+  # (found by running the J715 DXE smoke firmware in Unicorn).
+  gAppleSiliconPkgTokenSpaceGuid.PcdDeviceAcpiTableStorageFile|{ 0x8a, 0x5c, 0x2f, 0x6d, 0x47, 0x1b, 0x93, 0x5c, 0x9f, 0x2e, 0x3a, 0x71, 0xc4, 0xd8, 0x0e, 0x15 }
+
   gAppleSiliconPkgTokenSpaceGuid.PcdAppleNumDwc3Controllers|0
   gAppleSiliconPkgTokenSpaceGuid.PcdAppleNumDwc3Darts|0
   gAppleSiliconPkgTokenSpaceGuid.PcdAppleUsb3PipeSwitchPortMask|0

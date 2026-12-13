@@ -38,7 +38,11 @@ ASM_FUNC(_ModuleEntryPoint)
   //back up initial start addr and ADT pointer
   mov x27, x0
   mov x26, x1
+#if defined(J715_PREPI_SMOKE) || defined(J715_DXE_SMOKE)
+  mov x25, xzr
+#else
   mov x25, x4 //boot args addr
+#endif
 
   // m1n1's run_guest ABI passes boot_args in x0.  Installed payloads using
   // the original AppleWOA convention may still pass it in x4, so only prefer
@@ -59,12 +63,44 @@ ASM_FUNC(_ModuleEntryPoint)
 1:
   MU_CHECKPOINT 0x02
 
+#if defined(J715_PREPI_SMOKE) || defined(J715_DXE_SMOKE)
+  // The smoke uses the Aura ABI: x0 points at mapped boot_args.
+  cbz  x27, .LJ715PrePiReject
+  cmp  x25, x27
+  b.ne .LJ715PrePiReject
+#endif
+
   // Use ADT to discover usable DRAM and patch platform addresses before the
   // UART library consumes those addresses.  Calling InitializeUART first is
   // unsafe when this image is relocated and launched by m1n1.
   mov x0, x27
   mov x1, x26
   bl ASM_PFX(DiscoverDramFromDt)
+#if defined(J715_PREPI_SMOKE)
+  cbz  x0, .LJ715PrePiReject
+  MU_CHECKPOINT 0x71
+  b    .LJ715PrePiExit
+.LJ715PrePiReject:
+  MU_CHECKPOINT 0x7f
+.LJ715PrePiExit:
+  movz w0, #8
+  movk w0, #0x8400, lsl #16      // PSCI_SYSTEM_OFF: clean virtual guest exit under Aura
+  smc  #0
+  b    _NeverReturn
+#elif defined(J715_DXE_SMOKE)
+  // Same validated handoff as the PrePi smoke; on success continue into the
+  // normal PrePi -> DXE path, on rejection leave cleanly before touching UART.
+  cbz  x0, .LJ715PrePiReject
+  MU_CHECKPOINT 0x71
+  b    .LJ715DxeContinue
+.LJ715PrePiReject:
+  MU_CHECKPOINT 0x7f
+  movz w0, #8
+  movk w0, #0x8400, lsl #16      // PSCI_SYSTEM_OFF: clean virtual guest exit under Aura
+  smc  #0
+  b    _NeverReturn
+.LJ715DxeContinue:
+#endif
   MU_CHECKPOINT 0x03
   bl ASM_PFX(InitializeUART)
   MU_CHECKPOINT 0x04
@@ -216,6 +252,8 @@ ASM_PFX(DiscoverDramFromDt):
   // Without the Linux header the image is not relocated and EarlySetup does
   // not run, so the memory PCDs would keep their J873 defaults.
   bne   .LJ804M1Halt
+#elif defined(J715_PREPI_SMOKE) || defined(J715_DXE_SMOKE)
+  bne   .LJ715PrePiBadImage
 #else
   bne   .Lout
 #endif
@@ -276,6 +314,12 @@ ASM_PFX(DiscoverDramFromDt):
 
 .Lout:
   ret    x28
+
+#if defined(J715_PREPI_SMOKE) || defined(J715_DXE_SMOKE)
+.LJ715PrePiBadImage:
+  mov x0, xzr
+  b   .Lout
+#endif
 
 #if defined(J804_M1)
 // J804 M1 fatal stop before the stack exists. A branch-to-self loop: no WFI at

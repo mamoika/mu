@@ -1,0 +1,58 @@
+## @file
+#  J715 RAM disk smoke: the same source as J715BdsSmokeApp.inf, built with
+#  J715_RAMDISK_BOOT_APP. This binary is NOT placed in the firmware volume:
+#  Tools/j715-ramdisk-smoke.py writes it to a GPT + FAT32 image as
+#  \EFI\BOOT\BOOTAA64.EFI, and BootRamdiskHelperDxe boots it from the RAM
+#  disk through BootNext.
+#
+#  Copyright (c) 2026 Aurora Silicon
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = J715RamDiskBootApp
+  FILE_GUID                      = 6f0d5a1e-3c8b-4d27-9e61-b2a4c7d0e815
+  MODULE_TYPE                    = UEFI_APPLICATION
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = J715BdsSmokeAppEntry
+
+[Sources.common]
+  J715BdsSmokeApp.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  AppleSiliconPkg/AppleSiliconPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CacheMaintenanceLib
+  DevicePathLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+  PrintLib
+  TimerLib
+  UefiApplicationEntryPoint
+  UefiBootServicesTableLib
+  UefiLib
+  UefiRuntimeServicesTableLib
+
+[Protocols]
+  gEfiBlockIoProtocolGuid            ## CONSUMES
+  gEfiDevicePathProtocolGuid         ## CONSUMES
+  gEfiLoadedImageProtocolGuid        ## CONSUMES
+  gEfiSimpleFileSystemProtocolGuid   ## CONSUMES
+
+[Guids]
+  gEfiAcpi20TableGuid                ## CONSUMES
+  gEfiFileInfoGuid                   ## CONSUMES
+  gEfiVirtualDiskGuid                ## CONSUMES
+
+[FixedPcd]
+  gAppleSiliconPkgTokenSpaceGuid.PcdBootArgsPointer
+
+[BuildOptions]
+  *_*_*_CC_FLAGS = -DJ715_RAMDISK_BOOT_APP=1

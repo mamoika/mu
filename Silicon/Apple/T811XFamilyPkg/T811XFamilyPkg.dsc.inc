@@ -31,6 +31,11 @@
   gAppleSiliconPkgTokenSpaceGuid.PcdFrameBufferSize|0x0
 
 [PcdsFixedAtBuild.common]
+  # AcpiPlatformDxe locates the SoC tables by this file GUID; it must equal
+  # T811XFamilyPkg/AcpiTables/CPUAcpiTables.inf's FILE_GUID (0b1fea5d-...), not
+  # the package default (d1430d86-...), or DXE ASSERTs with
+  # "Failed to locate SoC specific tables".
+  gAppleSiliconPkgTokenSpaceGuid.PcdSocAcpiTableStorageFile|{ 0x5d, 0xea, 0x1f, 0x0b, 0x6e, 0x3f, 0x7e, 0x52, 0x8a, 0x58, 0x58, 0x3c, 0x55, 0x36, 0x5d, 0x02 }
   #
   # Timer GSIVs. Arbitrary: on Apple silicon the architected timers are per-CPU
   # FIQs rather than GIC PPIs, so these numbers only have to agree between the

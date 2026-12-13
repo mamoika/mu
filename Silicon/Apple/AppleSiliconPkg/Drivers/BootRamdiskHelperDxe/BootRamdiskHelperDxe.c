@@ -178,9 +178,10 @@ PrioritizeRamdiskBoot (
 
   FileDevicePathOnly = FileDevicePath (
                          NULL,
-#if defined(J873_WINDOWS) || defined(J804_WINDOWS)
+#if defined(J873_WINDOWS) || defined(J804_WINDOWS) || defined(J715_RAMDISK_SMOKE)
                          // Windows installation media exposes the removable
-                         // ARM64 loader, not the installed bootmgfw path.
+                         // ARM64 loader, not the installed bootmgfw path. The
+                         // J715 RAM disk smoke boots its test app from there.
                          L"\\EFI\\BOOT\\BOOTAA64.EFI"
 #else
                          L"\\EFI\\Microsoft\\Boot\\bootmgfw.efi"
@@ -717,5 +718,13 @@ BootRamdiskHelperDxeInitialize (
     return EFI_OUT_OF_RESOURCES;
   }
 
+#if defined(J715_RAMDISK_SMOKE)
+  //
+  // The J715 smoke image has the appended-ramdisk layout (GPT, partition 1
+  // with the NTAS unique GUID, FAT32), so boot the exact partition child.
+  //
+  return RegisterRamdisk ((UINTN)DestinationRamdiskPtr, RamDiskSize, TRUE);
+#else
   return RegisterRamdisk ((UINTN)DestinationRamdiskPtr, RamDiskSize, FALSE);
+#endif
 }

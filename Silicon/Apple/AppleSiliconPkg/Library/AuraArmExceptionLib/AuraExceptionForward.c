@@ -45,6 +45,8 @@ AuraForwardUndefinedSystemRegister (
     ZeroMem (&Call, sizeof (Call));
     Call.Arg0 = AURA_SYSREG_REQUEST;
     Call.Arg1 = Instruction;
+    Call.Arg3 = Cpu->ELR;
+    Call.Arg4 = Cpu->ESR;
     if (Register < 31) {
       CopyMem (&Call.Arg2, (CONST UINT8 *)&Cpu->X0 + Register * sizeof (UINT64), sizeof (UINT64));
     }

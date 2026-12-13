@@ -11,14 +11,16 @@ to MdeModulePkg/Core/Dxe. Regenerate the tag (OverrideValidation.py -m) and this
 patch together when MU_BASECORE moves.
 
 diff --git a/DxeMain/DxeMain.c b/DxeMain/DxeMain.c
-index c1ad93c..2ca8c87 100644
 --- a/DxeMain/DxeMain.c
 +++ b/DxeMain/DxeMain.c
-@@ -7,6 +7,20 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
+@@ -7,6 +7,23 @@
  **/
  
  #include "DxeMain.h"
 +#include <Library/AppleDTLib.h>
++#if defined (J715_WBM_SMOKE)
++#include <J715AllocatePagesTrace.h>
++#endif
 +
 +//
 +// J813 DXE visual checkpoints disabled to eliminate laggy corner rainbow bars;
@@ -35,7 +37,7 @@ index c1ad93c..2ca8c87 100644
  
  //
  // DXE Core Global Variables for Protocols from PEI
-@@ -247,6 +261,8 @@ DxeMain (
+@@ -247,6 +264,8 @@
    EFI_VECTOR_HANDOFF_INFO       *VectorInfo;
    VOID                          *EntryPoint;
  
@@ -44,7 +46,7 @@ index c1ad93c..2ca8c87 100644
    //
    // Setup the default exception handlers
    //
-@@ -265,6 +281,8 @@ DxeMain (
+@@ -265,6 +284,8 @@
    Status = InitializeSeparateExceptionStacks (NULL, NULL);
    ASSERT_EFI_ERROR (Status);
  
@@ -53,16 +55,16 @@ index c1ad93c..2ca8c87 100644
    //
    // Initialize Debug Agent to support source level debug in DXE phase
    //
-@@ -275,6 +293,8 @@ DxeMain (
+@@ -274,6 +295,8 @@
+   // Initialize Memory Services
    //
    CoreInitializeMemoryServices (&HobStart, &MemoryBaseAddress, &MemoryLength);
- 
-+  MuDxeVisualCheckpoint (0x32);
 +
++  MuDxeVisualCheckpoint (0x32);
+
    MemoryProfileInit (HobStart);
  
-   //
-@@ -298,6 +318,8 @@ DxeMain (
+@@ -298,6 +321,8 @@
    Status = CoreInitializeGcdServices (&HobStart, MemoryBaseAddress, MemoryLength);
    ASSERT_EFI_ERROR (Status);
  
@@ -71,7 +73,7 @@ index c1ad93c..2ca8c87 100644
    //
    // Allocate the EFI System Table and EFI Runtime Service Table from EfiRuntimeServicesData
    // Use the templates to initialize the contents of the EFI System Table and EFI Runtime Services Table
-@@ -319,6 +341,7 @@ DxeMain (
+@@ -319,6 +344,7 @@
    // Call constructor for all libraries
    //
    ProcessLibraryConstructorList (gDxeCoreImageHandle, gDxeCoreST);
@@ -79,7 +81,7 @@ index c1ad93c..2ca8c87 100644
    PERF_CROSSMODULE_END ("PEI");
    PERF_CROSSMODULE_BEGIN ("DXE");
  
-@@ -465,6 +488,8 @@ DxeMain (
+@@ -465,6 +491,8 @@
    Status = CoreInitializeEventServices ();
    ASSERT_EFI_ERROR (Status);
  
@@ -88,7 +90,7 @@ index c1ad93c..2ca8c87 100644
    //
    // Give the debug agent a chance to initialize with events.
    //
-@@ -540,6 +565,8 @@ DxeMain (
+@@ -540,6 +568,8 @@
    Status = InitializeSectionExtraction (gDxeCoreImageHandle, gDxeCoreST);
    ASSERT_EFI_ERROR (Status);
  
@@ -97,7 +99,7 @@ index c1ad93c..2ca8c87 100644
    // MU_CHANGE [BEGIN] - Support all TPLs
    //
    // Produce Internal Event Services
-@@ -556,11 +583,15 @@ DxeMain (
+@@ -556,10 +586,14 @@
    //
    CoreInitializeDispatcher ();
  
@@ -107,11 +109,20 @@ index c1ad93c..2ca8c87 100644
    // Invoke the DXE Dispatcher
    //
    CoreDispatcher ();
- 
-+  MuDxeVisualCheckpoint (0x38);
 +
++  MuDxeVisualCheckpoint (0x38);
+
    //
    // Display Architectural protocols that were not loaded if this is DEBUG build
+@@ -603,6 +637,9 @@
+   //
+   // Transfer control to the BDS Architectural Protocol
+   //
++#if defined (J715_WBM_SMOKE)
++  CoreStartJ715AllocatePagesTrace ();
++#endif
+   gBds->Entry (gBds);
+
    //
 diff --git a/DxeMain.inf b/DxeMain.inf
 index 3ef214c..f7f8fe7 100644
@@ -216,3 +227,110 @@ index ded83ac..ff0831e 100644
  
      //
      // If the image returns, exit it through Exit()
+diff --git a/Mem/Page.c b/Mem/Page.c
+--- a/Mem/Page.c
++++ b/Mem/Page.c
+@@ -7,6 +7,9 @@
+ **/
+
+ #include "DxeMain.h"
++#if defined (J715_WBM_SMOKE)
++#include <J715AllocatePagesTrace.h>
++#endif
+ #include "Imem.h"
+ #include "HeapGuard.h"
+ #include <Pi/PiDxeCis.h>
+@@ -1136,6 +1139,58 @@
+   return FindFreePages (MaxAddress, NoPages, NewType, Alignment, NeedGuard);
+ }
+
++#if defined (J715_WBM_SMOKE)
++STATIC J715_ALLOCATE_PAGES_TRACE  *mJ715AllocatePagesTrace;
++
++VOID
++CoreStartJ715AllocatePagesTrace (
++  VOID
++  )
++{
++  J715_ALLOCATE_PAGES_TRACE  *Trace;
++
++  Trace = (VOID *)(UINTN)(FixedPcdGet64 (PcdBootArgsPointer) + J715_ALLOC_TRACE_OFFSET);
++  ZeroMem (Trace, sizeof (*Trace));
++  Trace->Magic   = J715_ALLOC_TRACE_MAGIC;
++  Trace->DxeBase = (UINTN)gDxeCoreLoadedImage->ImageBase;
++  Trace->DxeSize = gDxeCoreLoadedImage->ImageSize;
++  WriteBackDataCacheRange (Trace, sizeof (*Trace));
++  mJ715AllocatePagesTrace = Trace;
++}
++
++STATIC
++VOID
++CoreRecordJ715AllocatePages (
++  IN CONST J715_ALLOCATE_PAGES_CALL  *Call
++  )
++{
++  J715_ALLOCATE_PAGES_TRACE  *Trace;
++  J715_ALLOCATE_PAGES_CALL   *Slot;
++  EFI_TPL                    OldTpl;
++
++  Trace  = mJ715AllocatePagesTrace;
++  OldTpl = CoreRaiseTpl (TPL_HIGH_LEVEL);
++  Slot   = &Trace->Recent[Trace->Calls % J715_ALLOC_TRACE_COUNT];
++  CopyMem (Slot, Call, sizeof (*Slot));
++  WriteBackDataCacheRange (Slot, sizeof (*Slot));
++  Trace->Calls++;
++
++  // Keep the first exact-address failures even after the recent ring wraps.
++  if ((Call->Type == AllocateAddress) && EFI_ERROR (Call->Status)) {
++    if (Trace->ExactFailures < J715_ALLOC_TRACE_COUNT) {
++      Slot = &Trace->FailedExact[Trace->ExactFailures];
++      CopyMem (Slot, Call, sizeof (*Slot));
++      WriteBackDataCacheRange (Slot, sizeof (*Slot));
++    }
++
++    Trace->ExactFailures++;
++  }
++
++  WriteBackDataCacheRange (Trace, OFFSET_OF (J715_ALLOCATE_PAGES_TRACE, Recent));
++  CoreRestoreTpl (OldTpl);
++}
++#endif
++
+ /**
+   Allocates pages from the memory map.
+
+@@ -1382,6 +1437,20 @@
+ {
+   EFI_STATUS  Status;
+   BOOLEAN     NeedGuard;
++
++#if defined (J715_WBM_SMOKE)
++  J715_ALLOCATE_PAGES_CALL  Call;
++  BOOLEAN                   TraceCall;
++
++  TraceCall = mJ715AllocatePagesTrace != NULL;
++  if (TraceCall) {
++    Call.Caller     = (UINTN)RETURN_ADDRESS (0);
++    Call.Requested  = ((Memory != NULL) && ((Type == AllocateAddress) || (Type == AllocateMaxAddress))) ? *Memory : 0;
++    Call.Pages      = NumberOfPages;
++    Call.Type       = Type;
++    Call.MemoryType = MemoryType;
++  }
++#endif
+
+   NeedGuard = IsPageTypeToGuard (MemoryType, Type) && !mOnGuarding;
+   Status    = CoreInternalAllocatePages (
+@@ -1409,5 +1478,13 @@
+       );
+   }
+
++#if defined (J715_WBM_SMOKE)
++  if (TraceCall) {
++    Call.Allocated = EFI_ERROR (Status) ? 0 : *Memory;
++    Call.Status    = Status;
++    CoreRecordJ715AllocatePages (&Call);
++  }
++#endif
++
+   return Status;
+ }

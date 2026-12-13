@@ -55,7 +55,11 @@ DATA = {
   0x01, 0x00, 0x00, 0x10,                         # code0: adr x1, .
   0xff, 0x1f, 0x00, 0x14,                         # code1: b 0x8000
   0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, # text_offset: 512 KB
-  0x00, 0x00, 0x0e, 0x10, 0x00, 0x00, 0x00, 0x00, # image_size: 30 MB
+!if $(J715_PREPI_SMOKE) == TRUE || $(J715_DXE_SMOKE) == TRUE
+  0x00, 0x00, 0xe0, 0x01, 0x00, 0x00, 0x00, 0x00, # image_size: FD reservation (30 MiB)
+!else
+  0x00, 0x00, 0x0e, 0x10, 0x00, 0x00, 0x00, 0x00, # image_size: legacy value
+!endif
   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, # flags
   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, # res2
   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, # res3
@@ -110,18 +114,50 @@ FvNameGuid         = 02e6c12f-69f7-4626-b5de-e3cfd6c0dc56
   DEFINE PLATFORM_BOARD_PKG = GenericBoardPkg
   DEFINE PLATFORM_FAMILY_PKG = MacBookAirFamilyPkg
   DEFINE PLATFORM_SOC_PKG = T8132FamilyPkg
+!if $(J715_DXE_SMOKE) == TRUE
+  #
+  # DXE + UEFI console smoke: keep the architectural protocols, native AIC,
+  # timer, framebuffer and console stack; leave out every driver that starts
+  # or reprograms a device (DART, PCI, GPIO, USB-C, internal storage), so the
+  # first DXE run on J715 touches nothing beyond AIC, UART0 and the panel.
+  #
+  DEFINE PLATFORM_NAND_SLOT = NONE
+  DEFINE PLATFORM_ENABLE_DART = FALSE
+  DEFINE PLATFORM_ENABLE_PCI = FALSE
+  DEFINE PLATFORM_ENABLE_APPLE_PCI = FALSE
+  DEFINE PLATFORM_ENABLE_GPIO = FALSE
+  DEFINE PLATFORM_ENABLE_TYPEC = FALSE
+!else
   DEFINE PLATFORM_NAND_SLOT = LATE
   DEFINE PLATFORM_ENABLE_DART = TRUE
   DEFINE PLATFORM_ENABLE_PCI = TRUE
   DEFINE PLATFORM_ENABLE_APPLE_PCI = FALSE
   DEFINE PLATFORM_ENABLE_GPIO = TRUE
   DEFINE PLATFORM_ENABLE_TYPEC = TRUE
+!endif
   DEFINE PLATFORM_ENABLE_MTP_HID = FALSE
   DEFINE PLATFORM_ENABLE_SERIAL_DXE = FALSE
   DEFINE PLATFORM_ENABLE_COLORBARS = FALSE
   DEFINE PLATFORM_ENABLE_GENERIC_ACPI = TRUE
 
   !include AppleSiliconPkg/AppleSiliconFvMain.fdf.inc
+!if $(J715_DXE_SMOKE) == TRUE
+  INF MacBookAir15M4Pkg/Drivers/J715DxeSmokeDxe/J715DxeSmokeDxe.inf
+!endif
+!if $(J715_BDS_SMOKE) == TRUE
+  INF MacBookAir15M4Pkg/Application/J715BdsSmokeApp/J715BdsSmokeApp.inf
+!endif
+!if $(J715_RAMDISK_SMOKE) == TRUE
+!if $(J715_RAMDISK_HAS_IMAGE) == TRUE
+  # GPT + FAT32 RAM disk for BootRamdiskHelperDxe's FV path
+  # (gAppleSiliconPkgEmbeddedRamdiskGuid). FvMain is LZMA-compressed into
+  # FVMAIN_COMPACT, so the mostly empty image costs little FD space.
+  FILE FREEFORM = 650B7CD0-94F8-46CC-88DE-8C199D41EDA3 {
+    SECTION RAW = $(J715_RAMDISK_IMAGE)
+    SECTION UI = "J715 RAM disk smoke"
+  }
+!endif
+!endif
   
    #Main DXE core
 

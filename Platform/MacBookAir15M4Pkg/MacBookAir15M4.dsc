@@ -18,6 +18,53 @@
 
 [Defines]
   DEFINE T8132_SYSTEM_MEMORY_SIZE = 0x200000000
+!ifndef J715_PREPI_SMOKE
+  DEFINE J715_PREPI_SMOKE = FALSE
+!endif
+!ifndef J715_DXE_SMOKE
+  DEFINE J715_DXE_SMOKE = FALSE
+!endif
+!ifndef J715_BDS_SMOKE
+  DEFINE J715_BDS_SMOKE = FALSE
+!endif
+!ifndef J715_RAMDISK_SMOKE
+  DEFINE J715_RAMDISK_SMOKE = FALSE
+!endif
+!ifndef J715_WBM_SMOKE
+  DEFINE J715_WBM_SMOKE = FALSE
+!endif
+!if $(J715_WBM_SMOKE) == TRUE
+!if $(J715_RAMDISK_SMOKE) != TRUE
+!error "J715_WBM_SMOKE requires J715_RAMDISK_SMOKE"
+!endif
+!endif
+!ifndef J715_EBS_SMOKE
+  DEFINE J715_EBS_SMOKE = FALSE
+!endif
+!if $(J715_EBS_SMOKE) == TRUE
+!if $(J715_RAMDISK_SMOKE) != TRUE
+!error "J715_EBS_SMOKE requires J715_RAMDISK_SMOKE"
+!endif
+!endif
+!ifndef J715_RAMDISK_HAS_IMAGE
+  DEFINE J715_RAMDISK_HAS_IMAGE = FALSE
+!endif
+!if $(J715_RAMDISK_SMOKE) == TRUE
+!if $(J715_BDS_SMOKE) != TRUE
+!error "J715_RAMDISK_SMOKE requires J715_BDS_SMOKE"
+!endif
+!endif
+!if $(J715_BDS_SMOKE) == TRUE
+!if $(J715_DXE_SMOKE) != TRUE
+!error "J715_BDS_SMOKE requires J715_DXE_SMOKE"
+!endif
+!endif
+!if $(J715_PREPI_SMOKE) == TRUE
+!if $(J715_DXE_SMOKE) == TRUE
+!error "J715_PREPI_SMOKE and J715_DXE_SMOKE are mutually exclusive"
+!endif
+  DEFINE APPLE_SERIAL_PORT_NULL = TRUE
+!endif
   PLATFORM_NAME                  = MacBookAir15M4
   DEFINE NTASI_ENABLE_WIRELESS_DART_HANDOFF = 0
   DEFINE NTASI_ENABLE_XHC2 = 1
@@ -134,6 +181,38 @@
 
 [BuildOptions.common]
   GCC:*_*_AARCH64_CC_FLAGS = -DSILICON_PLATFORM=8132
+!if $(J715_PREPI_SMOKE) == TRUE
+  GCC:*_*_AARCH64_CC_FLAGS = -DSILICON_PLATFORM=8132 -DJ715_PREPI_SMOKE=1
+  GCC:*_*_AARCH64_PP_FLAGS = -DJ715_PREPI_SMOKE=1
+!endif
+!if $(J715_DXE_SMOKE) == TRUE
+  # Aura J715 DXE + UEFI console smoke: same validated Aura handoff as the
+  # PrePi smoke, but PrePi continues into DXE with a reduced driver set.
+!if $(J715_WBM_SMOKE) == TRUE
+  # WBM smoke: RAM disk smoke whose BOOTAA64.EFI is the original Windows Boot
+  # Manager; J715DxeSmokeDxe observes it (LoadImage, ConOut, GOP, EBS).
+  GCC:*_*_AARCH64_CC_FLAGS = -DSILICON_PLATFORM=8132 -DJ715_DXE_SMOKE=1 -DJ715_BDS_SMOKE=1 -DJ715_RAMDISK_SMOKE=1 -DJ715_WBM_SMOKE=1
+  GCC:*_*_AARCH64_PP_FLAGS = -DJ715_DXE_SMOKE=1 -DJ715_BDS_SMOKE=1 -DJ715_RAMDISK_SMOKE=1 -DJ715_WBM_SMOKE=1
+!elseif $(J715_EBS_SMOKE) == TRUE
+  # EBS smoke: the RAM disk smoke whose BOOTAA64.EFI is J715EbsSmokeApp.
+  GCC:*_*_AARCH64_CC_FLAGS = -DSILICON_PLATFORM=8132 -DJ715_DXE_SMOKE=1 -DJ715_BDS_SMOKE=1 -DJ715_RAMDISK_SMOKE=1 -DJ715_EBS_SMOKE=1
+  GCC:*_*_AARCH64_PP_FLAGS = -DJ715_DXE_SMOKE=1 -DJ715_BDS_SMOKE=1 -DJ715_RAMDISK_SMOKE=1 -DJ715_EBS_SMOKE=1
+!elseif $(J715_RAMDISK_SMOKE) == TRUE
+  # RAM disk smoke: BootRamdiskHelperDxe registers the FV-embedded GPT + FAT32
+  # image and BootNext boots its \EFI\BOOT\BOOTAA64.EFI (J715RamDiskBootApp);
+  # the BDS priority boot option for the FV app is compiled out.
+  GCC:*_*_AARCH64_CC_FLAGS = -DSILICON_PLATFORM=8132 -DJ715_DXE_SMOKE=1 -DJ715_BDS_SMOKE=1 -DJ715_RAMDISK_SMOKE=1
+  GCC:*_*_AARCH64_PP_FLAGS = -DJ715_DXE_SMOKE=1 -DJ715_BDS_SMOKE=1 -DJ715_RAMDISK_SMOKE=1
+!elseif $(J715_BDS_SMOKE) == TRUE
+  # BDS smoke: additionally boot J715BdsSmokeApp through the BDS priority
+  # boot option (DeviceBootManagerLib) instead of powering off in DXE.
+  GCC:*_*_AARCH64_CC_FLAGS = -DSILICON_PLATFORM=8132 -DJ715_DXE_SMOKE=1 -DJ715_BDS_SMOKE=1
+  GCC:*_*_AARCH64_PP_FLAGS = -DJ715_DXE_SMOKE=1 -DJ715_BDS_SMOKE=1
+!else
+  GCC:*_*_AARCH64_CC_FLAGS = -DSILICON_PLATFORM=8132 -DJ715_DXE_SMOKE=1
+  GCC:*_*_AARCH64_PP_FLAGS = -DJ715_DXE_SMOKE=1
+!endif
+!endif
   *_*_*_CC_FLAGS = -D DISABLE_NEW_DEPRECATED_INTERFACES -D HAS_MEMCPY_INTRINSICS -DNTASI_T6020_J715_HOMOGENEOUS_EFFICIENCY=$(NTASI_T6020_J715_HOMOGENEOUS_EFFICIENCY) -DNTASI_ENABLE_WIRELESS_DART_HANDOFF=$(NTASI_ENABLE_WIRELESS_DART_HANDOFF) -DNTASI_GPU_RESOURCE_PROFILE=$(NTASI_GPU_RESOURCE_PROFILE) -DNTASI_ENABLE_GPU_ACPI_PUBLICATION=$(NTASI_ENABLE_GPU_ACPI_PUBLICATION) -DNTASI_GPU_ACPI_HID=$(NTASI_GPU_ACPI_HID) -DNTASI_ENABLE_MCA_PUBLICATION=$(NTASI_ENABLE_MCA_PUBLICATION) -DNTASI_ENABLE_AOP_PUBLICATION=$(NTASI_ENABLE_AOP_PUBLICATION) -DNTASI_ENABLE_ISP_PUBLICATION=$(NTASI_ENABLE_ISP_PUBLICATION) -DNTASI_ENABLE_BATTERY_PUBLICATION=$(NTASI_ENABLE_BATTERY_PUBLICATION) -DNTASI_ENABLE_DISPLAY_ACPI_PUBLICATION=$(NTASI_ENABLE_DISPLAY_ACPI_PUBLICATION) -DNTASI_ENABLE_DISPLAY_INTERRUPTS=$(NTASI_ENABLE_DISPLAY_INTERRUPTS) -DNTASI_DEPLOY_EVIDENCE_ECHO=$(NTASI_DEPLOY_EVIDENCE_ECHO)
   *_*_*_ASLPP_FLAGS = -DNTASI_SOC_HAS_PCIE=$(NTASI_SOC_HAS_PCIE) -DNTASI_ENABLE_XHC2=$(NTASI_ENABLE_XHC2) -DNTASI_ENABLE_DISPLAY_INTERRUPTS=$(NTASI_ENABLE_DISPLAY_INTERRUPTS)
 
@@ -193,9 +272,39 @@
 [Components.common]
 
   GenericBoardPkg/AcpiTables/DeviceAcpiTables.inf
+!if $(J715_DXE_SMOKE) == TRUE
+  MacBookAir15M4Pkg/Drivers/J715DxeSmokeDxe/J715DxeSmokeDxe.inf
+!endif
+!if $(J715_BDS_SMOKE) == TRUE
+  MacBookAir15M4Pkg/Application/J715BdsSmokeApp/J715BdsSmokeApp.inf
+!endif
+!if $(J715_RAMDISK_SMOKE) == TRUE
+  # Built here, but not in the FV: Tools/j715-ramdisk-smoke.py puts the .efi
+  # on the RAM disk image as \EFI\BOOT\BOOTAA64.EFI.
+  MacBookAir15M4Pkg/Application/J715BdsSmokeApp/J715RamDiskBootApp.inf
+!endif
+!if $(J715_EBS_SMOKE) == TRUE
+  # Not in the FV either: BOOTAA64.EFI of the EBS smoke RAM disk image.
+  MacBookAir15M4Pkg/Application/J715EbsSmokeApp/J715EbsSmokeApp.inf
+!endif
 
 !include GenericBoardPkg/GenericBoardPkg.dsc.inc
 !include MacBookAirFamilyPkg/MacBookAirFamily.dsc.inc
 !include T8132FamilyPkg/T8132FamilyPkg.dsc.inc
 !include AppleSiliconPkg/AppleSiliconPkg.dsc.inc
 !include AppleSiliconPkg/FrontpageDsc.inc
+
+!if $(J715_WBM_SMOKE) == TRUE
+[LibraryClasses.AARCH64]
+  CpuExceptionHandlerLib|AppleSiliconPkg/Library/AuraArmExceptionLib/AuraArmExceptionLib.inf
+!endif
+
+!if $(J715_RAMDISK_SMOKE) == TRUE
+[PcdsFixedAtBuild.common]
+  # RAM disk smoke: FvMain carries the ~50 MiB GPT + FAT32 image, and PrePi
+  # decompresses FvMain inside this region. The 128 MiB default runs out
+  # (emulator: ASSERT Out of Resources in DecompressFirstFv), so give PrePi
+  # 256 MiB, still well inside the smoke's 1 GiB guest window above the FD.
+  # After the include files above, so this value wins.
+  gAppleSiliconPkgTokenSpaceGuid.PcdSystemMemoryUefiRegionSize|0x10000000
+!endif

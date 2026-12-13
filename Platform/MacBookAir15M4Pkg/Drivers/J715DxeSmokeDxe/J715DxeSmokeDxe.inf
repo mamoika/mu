@@ -1,0 +1,52 @@
+## @file
+#  J715 DXE + UEFI console smoke under the Aura hypervisor.
+#
+#  Copyright (c) 2026 Aurora Silicon
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = J715DxeSmokeDxe
+  FILE_GUID                      = 9b2dd2a9-fc29-422a-bf92-ed694183e35d
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = J715DxeSmokeEntry
+
+[Sources.common]
+  J715DxeSmokeDxe.c
+
+[Packages]
+  ArmPkg/ArmPkg.dec
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  AppleSiliconPkg/AppleSiliconPkg.dec
+
+[LibraryClasses]
+  ArmHvcLib
+  BaseLib
+  BaseMemoryLib
+  CacheMaintenanceLib
+  DevicePathLib
+  DebugLib
+  PcdLib
+  PrintLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  UefiLib
+  UefiRuntimeServicesTableLib
+
+[Protocols]
+  gEfiGraphicsOutputProtocolGuid   ## CONSUMES
+  gEfiSimpleTextOutProtocolGuid    ## NOTIFY
+  gEfiTimerArchProtocolGuid        ## CONSUMES
+  gEfiLoadedImageProtocolGuid      ## NOTIFY (J715_WBM_SMOKE)
+
+[Guids]
+  gEfiEventExitBootServicesGuid    ## CONSUMES (J715_WBM_SMOKE)
+
+[FixedPcd]
+  gAppleSiliconPkgTokenSpaceGuid.PcdBootArgsPointer
+
+[Depex]
+  TRUE
